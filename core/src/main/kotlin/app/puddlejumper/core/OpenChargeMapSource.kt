@@ -18,6 +18,19 @@ class OpenChargeMapSource(private val apiKey: String) : ChargerSource {
             "&distance=${"%.1f".format(radiusMeters / 1000.0)}&distanceunit=km&maxresults=$limit" +
             "&key=${URLEncoder.encode(apiKey, "UTF-8")}"
 
+    /**
+     * Fast chargers within [corridorMeters] of [route] (OCM's encoded-polyline search). The line is thinned to
+     * at most about [maxPoints] points so the URL stays short.
+     */
+    fun alongRouteUrl(route: List<LatLon>, corridorMeters: Double, limit: Int = 1000, maxPoints: Int = 250): String {
+        val length = route.zipWithNext { a, b -> Geo.distanceMeters(a, b) }.sum()
+        val line = Geo.thin(route, maxOf(1_000.0, length / maxPoints))
+        return "https://api.openchargemap.io/v3/poi?output=json&compact=false&verbose=false" +
+            "&polyline=${URLEncoder.encode(EncodedPolyline.encode(line), "UTF-8")}" +
+            "&distance=${"%.1f".format(corridorMeters / 1000.0)}&distanceunit=km&minpowerkw=40&maxresults=$limit" +
+            "&key=${URLEncoder.encode(apiKey, "UTF-8")}"
+    }
+
     override fun parse(json: String): List<ChargingStation> =
         JSON.decodeFromString<List<Poi>>(json).map { it.toStation() }
 

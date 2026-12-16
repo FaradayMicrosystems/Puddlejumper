@@ -36,12 +36,13 @@ data class LegReport(
 object RangePlanner {
     /**
      * Range left on arrival at each stop. Starts on a full charge. When [RangeSettings.chargeToFullAtEachStop]
-     * is false, range carries over between legs (pass-through waypoints).
+     * is false, range carries over between legs (pass-through waypoints), except at stops listed in
+     * [chargeAtStops] (stop numbers from 0, e.g. charging stops the app added), where you charge to full.
      */
-    fun plan(legDistancesMeters: List<Double>, settings: RangeSettings): List<LegReport> {
+    fun plan(legDistancesMeters: List<Double>, settings: RangeSettings, chargeAtStops: Set<Int> = emptySet()): List<LegReport> {
         var range = settings.fullRangeMeters
         return legDistancesMeters.mapIndexed { i, leg ->
-            if (i > 0 && settings.chargeToFullAtEachStop) range = settings.fullRangeMeters
+            if (i > 0 && (settings.chargeToFullAtEachStop || i in chargeAtStops)) range = settings.fullRangeMeters
             val depart = range
             range = depart - leg
             LegReport(i, leg, depart, range, range >= settings.reserveMeters)

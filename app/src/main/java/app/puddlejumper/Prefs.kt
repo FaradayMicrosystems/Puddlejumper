@@ -56,13 +56,13 @@ class Prefs(context: Context) {
             val arr = JSONArray(sp.getString("savedStops", "[]"))
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                Waypoint(o.getString("name"), LatLon(o.getDouble("lat"), o.getDouble("lon")))
+                Waypoint(o.getString("name"), LatLon(o.getDouble("lat"), o.getDouble("lon")), isCharger = o.optBoolean("charger"))
             }
         }.getOrDefault(emptyList())
         set(v) {
             val arr = JSONArray()
             v.filterNot { it.isCurrentLocation }.forEach {
-                arr.put(JSONObject().put("name", it.name).put("lat", it.location.lat).put("lon", it.location.lon))
+                arr.put(JSONObject().put("name", it.name).put("lat", it.location.lat).put("lon", it.location.lon).put("charger", it.isCharger))
             }
             sp.edit().putString("savedStops", arr.toString()).apply()
         }

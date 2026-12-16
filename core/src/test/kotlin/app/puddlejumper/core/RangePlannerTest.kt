@@ -26,6 +26,12 @@ class RangePlannerTest {
         assertEquals(listOf(true, true, false), legs.map { it.reachable })
     }
 
+    @Test fun passThroughStillChargesAtChargerStops() {
+        val s = RangeSettings(400 * km, reservePercent = 0, chargeToFullAtEachStop = false)
+        val legs = RangePlanner.plan(listOf(300 * km, 300 * km), s, chargeAtStops = setOf(1))
+        assertEquals(listOf(100 * km, 100 * km), legs.map { it.arriveRangeMeters })
+    }
+
     @Test fun rejectsBadSettings() {
         assertFailsWith<IllegalArgumentException> { RangeSettings(0.0) }
         assertFailsWith<IllegalArgumentException> { RangeSettings(1.0, reservePercent = 95) }

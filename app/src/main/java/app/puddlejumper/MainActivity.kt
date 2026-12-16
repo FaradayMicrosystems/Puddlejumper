@@ -237,6 +237,7 @@ class MainActivity : AppCompatActivity() {
             vm.loadChargers(viewCenter(), viewRadius())
         }
         findViewById<Button>(R.id.stepsButton).setOnClickListener { showSteps() }
+        findViewById<Button>(R.id.addChargeStopsButton).setOnClickListener { vm.addChargeStops() }
         findViewById<Button>(R.id.clearButton).setOnClickListener { vm.clear() }
     }
 
@@ -254,6 +255,11 @@ class MainActivity : AppCompatActivity() {
         if (multiJump.isChecked != s.multiJumpView) multiJump.isChecked = s.multiJumpView
         if (weatherLayer.isChecked != s.weatherOn) weatherLayer.isChecked = s.weatherOn
         summary.text = summaryText(s)
+        val stopCount = s.chargePlan?.stops?.size ?: 0
+        findViewById<Button>(R.id.addChargeStopsButton).apply {
+            isVisible = stopCount > 0 && s.nav == null
+            text = getString(R.string.add_charge_stops, stopCount)
+        }
         findViewById<Button>(R.id.routeButton).text = getString(if (s.route != null) R.string.start else R.string.route)
         renderNav(s)
 
@@ -280,6 +286,13 @@ class MainActivity : AppCompatActivity() {
             val flag = if (leg.reachable) "" else "  ⚠ below ${s.settings.reservePercent}% reserve"
             lines += "Stop ${leg.legIndex + 1}→${leg.legIndex + 2}: ${Km.format(leg.distanceMeters)}, " +
                 "arrive with ${Km.format(leg.arriveRangeMeters.coerceAtLeast(0.0))}$flag"
+            s.chargePlan?.stops?.filter { it.legIndex == leg.legIndex }?.forEach { c ->
+                val kw = c.station.maxPowerKw?.let { " %.0f kW".format(it) }.orEmpty()
+                lines += "   ⚡ ${c.station.name}$kw at ${Km.format(c.alongMeters)}"
+            }
+            if (s.chargePlan?.unsolvedLegs?.contains(leg.legIndex) == true) {
+                lines += "   No fast charger in reach on this leg"
+            }
         }
         return lines.joinToString("\n")
     }
@@ -415,7 +428,7 @@ class MainActivity : AppCompatActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(st.name)
             .setMessage(lines.joinToString("\n"))
-            .setPositiveButton("Add as stop") { _, _ -> vm.addWaypoint(st.name, st.location) }
+            .setPositiveButton("Add as stop") { _, _ -> vm.addWaypoint(st.name, st.location, isCharger = true) }
             .setNegativeButton("Close", null)
             .show()
     }

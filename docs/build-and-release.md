@@ -41,7 +41,7 @@ and it would also be the planned Play upload key.
 
 ## How to release a new version
 1. Branch from the latest `main`.
-2. Bump in `app/build.gradle.kts`: `versionCode` +1 and `versionName` (next unused; **next is 0.7.5, code 22**).
+2. Bump in `app/build.gradle.kts`: `versionCode` +1 and `versionName` (next unused; **next is 0.8.1, code 23**).
    Check open PRs first so two PRs do not take the same number.
 3. Add `## vX.Y.Z — YYYY-MM-DD` at the top of `CHANGELOG.md` with user-facing bullets. The heading must
    start with `## vX.Y.Z` exactly; the workflow extracts notes by it.
