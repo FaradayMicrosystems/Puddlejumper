@@ -1,4 +1,4 @@
-# Features (v0.7.4)
+# Features (v0.8.0)
 
 All distances in km and m. Temperatures in °C, rain in mm, wind in km/h.
 
@@ -19,6 +19,16 @@ All distances in km and m. Temperatures in °C, rain in mm, wind in km/h.
 - **Multi-jump view** tick box: dashed rings at 2x and 3x full charge (up to 3 hops).
 - Settings: arrival reserve % (default 10%). Legs ending below reserve show ⚠.
 - **Charge to full at each stop** switch: off means range carries over between stops.
+
+## Charging stops (v0.8.0)
+- After **Route**, if any leg arrives below the reserve, one Open Charge Map along-route search
+  (`polyline` + 5 km corridor, 40 kW and up) loads fast chargers. NREL builds use its route search.
+- `ChargeStopPlanner` (core) picks, per short leg, the furthest usable charger within reach
+  (along-route km + 1.3 x off-route distance ≤ range − reserve), preferring ≥ 50 kW; it repeats on a
+  full charge until the leg fits. Legs with no charger in reach are flagged.
+- Suggestions show under each leg and on the map; **Add N charging stop(s)** inserts them as ⚡ stops
+  and routes again. Range slider changes re-plan offline from the loaded chargers.
+- Charger stops are saved with a `charger` flag and always count as a full charge.
 
 ## Route and turn-by-turn navigation
 - **Route** plans through all stops: total km, time, range on arrival per leg. **Steps** lists turns.

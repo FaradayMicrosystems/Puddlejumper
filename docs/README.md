@@ -16,4 +16,4 @@ Start with [`../HANDOVER.md`](../HANDOVER.md) if you are taking over the project
 | [known-issues.md](known-issues.md) | See limitations, risks and open work. |
 | [play-store.md](play-store.md) | Follow the Google Play publishing plan. |
 
-State as of 2026-11-23: `main` is at **v0.7.4** (versionCode 21). No open pull requests or issues.
+State as of 2026-12-16: `main` is at **v0.8.0** (versionCode 22). No open pull requests or issues.

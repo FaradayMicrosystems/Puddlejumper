@@ -10,7 +10,7 @@ it on a full charge (green) and with the range left on arrival (orange), measure
 Personal app for the owner and friends. **Metric only.**
 
 ## 2. Current state
-- `main` = **v0.7.4** (versionCode 21), released 2026-11-18.
+- `main` = **v0.8.0** (versionCode 22), released 2026-12-16: charging-stop planner.
 - Install: https://github.com/FaradayMicrosystems/Puddlejumper/releases/download/latest/puddlejumper-debug.apk
 - No open pull requests or issues.
 - Works today: range rings per stop (road-accurate), multi-jump rings, route with range on arrival,
@@ -27,11 +27,11 @@ Personal app for the owner and friends. **Metric only.**
 
 ## 4. How to ship a change
 1. Branch from latest `main`.
-2. Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts`. **Next: 0.7.5 / code 22.**
-3. Add `## v0.7.5 — YYYY-MM-DD` to the top of `CHANGELOG.md`.
+2. Bump `versionCode` (+1) and `versionName` in `app/build.gradle.kts`. **Next: 0.8.1 / code 23.**
+3. Add `## v0.8.1 — YYYY-MM-DD` to the top of `CHANGELOG.md`.
 4. Open a PR; wait for CI green.
 5. **Merge it yourself** (merge commit). Do not ask the owner to merge.
-6. CI publishes "Puddlejumper v0.7.5"; phones get the Update bar. Send the owner the APK link.
+6. CI publishes "Puddlejumper v0.8.1"; phones get the Update bar. Send the owner the APK link.
 - Details: [docs/build-and-release.md](docs/build-and-release.md).
 
 ## 5. Rules from the owner (do not break)

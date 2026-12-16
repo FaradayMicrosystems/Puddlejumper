@@ -12,6 +12,7 @@
     <string name="charge_each_stop">Charge to full at each stop</string>
     <string name="hint_long_press">Tap and hold the map to drop a stop, or search a place.</string>
     <string name="start">Start</string>
+    <string name="add_charge_stops">Add %1$d charging stop(s)</string>
     <string name="nav_end">End</string>
     <string name="show_panel">Show panel</string>
     <string name="nav_mute">Mute or unmute voice</string>

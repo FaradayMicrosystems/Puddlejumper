@@ -41,13 +41,20 @@ object ChargeStopPlanner {
      * @param legs the routed legs, in order. Their step geometry is used to place chargers along each leg.
      * @param chargers candidate stations (anything; unusable ones are filtered out here).
      */
-    fun plan(legs: List<RouteLeg>, chargers: List<ChargingStation>, settings: RangeSettings): ChargeStopPlan {
+    fun plan(
+        legs: List<RouteLeg>,
+        chargers: List<ChargingStation>,
+        settings: RangeSettings,
+        chargeAtStops: Set<Int> = emptySet(),
+    ): ChargeStopPlan {
         val candidates = chargers.filter(::usable)
         val stops = mutableListOf<ChargeStop>()
         val unsolved = mutableListOf<Int>()
         var range = settings.fullRangeMeters
         legs.forEachIndexed { legIndex, leg ->
-            if (legIndex > 0 && settings.chargeToFullAtEachStop) range = settings.fullRangeMeters
+            if (legIndex > 0 && (settings.chargeToFullAtEachStop || legIndex in chargeAtStops)) {
+                range = settings.fullRangeMeters
+            }
             val line = Polyline(legLine(leg))
             // Scale geometry length to the router's reported road distance.
             val scale = if (line.length > 0) leg.distanceMeters / line.length else 1.0

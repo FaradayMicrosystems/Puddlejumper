@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.8.0 — 2026-12-16
+
+- Charging stops: when a leg would leave you below your reserve, Route now looks up DC fast chargers
+  (40 kW and up, not down or planned) within 5 km of the route and suggests where to stop. Each one is
+  the furthest good charger you can safely reach, preferring 50 kW and faster.
+- The suggestions are listed under each leg (⚡ name, kW, km into the leg) and shown on the map.
+  Tap **Add N charging stop(s)** to put them in your route; it routes again.
+- Moving the range slider re-picks the stops from the chargers already loaded, without a new lookup.
+- Charging stops (and chargers added with **Add as stop**) always count as a full charge, even with
+  "Charge to full at each stop" off.
+- One charger lookup per route (Open Charge Map along-route search). No new services, still free.
+
 ## v0.7.4 — 2026-11-18
 
 - Swipe the bottom panel down to hide it. A small tab stays at the bottom edge: tap it or swipe up to

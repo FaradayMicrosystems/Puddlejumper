@@ -3,6 +3,8 @@ package app.puddlejumper
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.puddlejumper.core.ChargeStopPlan
+import app.puddlejumper.core.ChargeStopPlanner
 import app.puddlejumper.core.ChargerSource
 import app.puddlejumper.core.ChargingStation
 import app.puddlejumper.core.Km
@@ -37,7 +39,16 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-data class Waypoint(val name: String, val location: LatLon, val isCurrentLocation: Boolean = false)
+data class Waypoint(
+    val name: String,
+    val location: LatLon,
+    val isCurrentLocation: Boolean = false,
+    /** A charging stop: you charge to full here even when "Charge to full at each stop" is off. */
+    val isCharger: Boolean = false,
+)
+
+/** Stop numbers (from 0) where the driver charges. */
+private fun List<Waypoint>.chargeStops(): Set<Int> = indices.filter { this[it].isCharger }.toSet()
 
 /** Turn-by-turn guidance in progress. */
 data class NavUi(
@@ -59,6 +70,8 @@ data class UiState(
     val waypoints: List<Waypoint> = emptyList(),
     val route: Route? = null,
     val legs: List<LegReport> = emptyList(),
+    /** Suggested fast-charger stops for legs that run below the reserve; null when none were needed or looked up. */
+    val chargePlan: ChargeStopPlan? = null,
     val chargers: List<ChargingStation> = emptyList(),
     val settings: RangeSettings,
     /** Draw extra rings at 2 and 3 full charges around each stop. */
@@ -101,9 +114,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     )
     val state: StateFlow<UiState> = _state
 
-    fun addWaypoint(name: String, location: LatLon) = _state.update {
+    fun addWaypoint(name: String, location: LatLon, isCharger: Boolean = false) = _state.update {
         // Route no longer matches the stops; keep the old line hidden until the user re-routes.
-        it.copy(waypoints = it.waypoints + Waypoint(name, location), route = null, legs = emptyList())
+        it.copy(waypoints = it.waypoints + Waypoint(name, location, isCharger = isCharger), route = null, legs = emptyList(), chargePlan = null)
     }
 
     /** Adds a stop from a tap-and-hold on the map, then names it by its street address in the background. */
@@ -120,7 +133,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun removeWaypoint(index: Int) = _state.update {
-        it.copy(waypoints = it.waypoints.filterIndexed { i, _ -> i != index }, route = null, legs = emptyList())
+        it.copy(waypoints = it.waypoints.filterIndexed { i, _ -> i != index }, route = null, legs = emptyList(), chargePlan = null)
     }
 
     /** Last known GPS position; it becomes stop 1 automatically. */
@@ -135,6 +148,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 waypoints = listOf(currentLocationStop(location)) + it.waypoints,
                 route = null,
                 legs = emptyList(),
+                chargePlan = null,
             )
         }
     }
@@ -147,6 +161,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             waypoints = listOfNotNull(currentLocation?.let(::currentLocationStop)),
             route = null,
             legs = emptyList(),
+            chargePlan = null,
             chargers = emptyList(),
             chargersOn = false,
         )
@@ -261,18 +276,71 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         prefs.fullRangeMeters = s.fullRangeMeters
         prefs.reservePercent = s.reservePercent
         prefs.chargeAtEachStop = s.chargeToFullAtEachStop
-        _state.update { it.copy(settings = s, legs = it.route?.let { r -> plan(r, s) }.orEmpty()) }
+        _state.update {
+            val route = it.route
+            it.copy(
+                settings = s,
+                legs = route?.let { r -> plan(r, s) }.orEmpty(),
+                // Re-pick charging stops for the new range from the chargers already loaded (no network).
+                chargePlan = if (route != null && route === chargeCandidates?.first) {
+                    ChargeStopPlanner.plan(route.legs, chargeCandidates!!.second, s, it.waypoints.chargeStops()).takeIf { p -> p.stops.isNotEmpty() || p.unsolvedLegs.isNotEmpty() }
+                } else null,
+            )
+        }
     }
 
-    private fun plan(route: Route, s: RangeSettings) = RangePlanner.plan(route.legs.map { it.distanceMeters }, s)
+    private fun plan(route: Route, s: RangeSettings) =
+        RangePlanner.plan(route.legs.map { it.distanceMeters }, s, _state.value.waypoints.chargeStops())
 
     fun computeRoute() {
         val stops = _state.value.waypoints
         if (stops.size < 2) return say("Add at least two stops first.")
         launchLoading {
             val route = router.parse(Http.get(router.routeUrl(stops.map { it.location })))
-            _state.update { it.copy(route = route, legs = plan(route, it.settings)) }
+            _state.update { it.copy(route = route, legs = plan(route, it.settings), chargePlan = null) }
+            if (_state.value.legs.any { !it.reachable }) suggestChargeStops(route)
         }
+    }
+
+    /**
+     * Finds DC fast chargers along [route] and picks stops so no leg runs below the reserve.
+     * One charger lookup for the whole route; the picking itself is offline ([ChargeStopPlanner]).
+     */
+    private suspend fun suggestChargeStops(route: Route) {
+        val source = chargerSource() ?: return
+        val stations = when (source) {
+            is OpenChargeMapSource -> source.parse(Http.get(source.alongRouteUrl(route.geometry, ChargeStopPlanner.MAX_OFF_ROUTE_M)))
+            is NrelSource -> source.parse(Http.postForm(source.nearbyRouteUrl, source.routeForm(route.geometry, ChargeStopPlanner.MAX_OFF_ROUTE_M)))
+            else -> return
+        }
+        val s = _state.value
+        if (s.route !== route) return // stops changed while loading
+        chargeCandidates = route to stations
+        val plan = ChargeStopPlanner.plan(route.legs, stations, s.settings, s.waypoints.chargeStops())
+        val shown = (plan.stops.map { it.station } + s.chargers).distinctBy { it.id }
+        _state.update { it.copy(chargePlan = plan, chargers = shown) }
+        when {
+            plan.stops.isEmpty() -> say("No fast charger found within reach on the short legs. Try a lower reserve or add a stop.")
+            plan.unsolvedLegs.isNotEmpty() -> say("Found ${plan.stops.size} charging stop(s), but some legs still have no fast charger in reach.")
+            else -> say("${plan.stops.size} charging stop(s) suggested. Tap Add to put them in your route.")
+        }
+    }
+
+    /** Fast chargers found along the current route, kept so range changes can re-plan offline. */
+    private var chargeCandidates: Pair<Route, List<ChargingStation>>? = null
+
+    /** Puts the suggested chargers into the stop list in driving order, then routes again. */
+    fun addChargeStops() {
+        val plan = _state.value.chargePlan?.takeIf { it.stops.isNotEmpty() } ?: return
+        _state.update {
+            it.copy(
+                waypoints = ChargeStopPlanner.insert(it.waypoints, plan) { st -> Waypoint("⚡ ${st.name}", st.location, isCharger = true) },
+                route = null,
+                legs = emptyList(),
+                chargePlan = null,
+            )
+        }
+        computeRoute()
     }
 
     // ---- Turn-by-turn navigation (runs in NavSession + NavigationService so it survives the screen) ----
